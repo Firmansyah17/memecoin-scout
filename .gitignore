@@ -1,0 +1,14 @@
+# ==== KREDENSIAL — JANGAN PERNAH DI-PUSH ====
+.env
+gmgn_session.json
+gmgn_sample.json
+*.session.json
+
+# ==== output scan (data berubah tiap run) ====
+reports/
+*.log
+
+# ==== python ====
+__pycache__/
+*.pyc
+.venv/
