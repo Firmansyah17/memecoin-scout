@@ -3,6 +3,9 @@
 gmgn_session.json
 gmgn_sample.json
 *.session.json
+# skrip push lokal (berisi placeholder token, tidak perlu di repo)
+push_github.sh
+copy_this_to_github.sh
 
 # ==== output scan (data berubah tiap run) ====
 reports/
