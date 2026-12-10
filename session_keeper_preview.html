@@ -1,0 +1,106 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GMGN Session Keeper</title><style>
+:root{--bg:#0b0f1a;--card:#121a2b;--line:#1e2a44;--txt:#e6edf7;--mut:#8ea0c0;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:linear-gradient(160deg,#0b0f1a,#0e1526 60%,#0b1220);color:var(--txt);
+font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Arial;padding:32px 18px}
+.wrap{max-width:640px;margin:0 auto}
+h1{font-size:22px;margin-bottom:6px}.sub{color:var(--mut);font-size:13px;line-height:1.6}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:16px}
+button{background:#2563eb;color:#fff;border:0;border-radius:10px;padding:12px 18px;font-size:15px;
+font-weight:700;cursor:pointer;width:100%}button:hover{background:#1d4ed8}
+button:disabled{background:#334155;cursor:not-allowed}
+textarea{width:100%;min-height:90px;background:#0a1220;color:var(--txt);border:1px solid var(--line);
+border-radius:10px;padding:10px;font-family:ui-monospace,monospace;font-size:11px}
+.st{font-size:13px;margin-top:12px;line-height:1.6}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.steps{font-size:13px;color:#c7d3e8;line-height:1.9;margin-top:10px}
+.steps b{color:#fff}
+.big{font-size:44px;text-align:center;margin:10px 0}
+code{background:#0a1220;border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:12px}
+.foot{color:#5f7192;font-size:11.5px;margin-top:18px;line-height:1.6}
+.auto{display:none}
+</style></head><body><div class="wrap">
+<h1>🔑 GMGN Session Keeper</h1>
+<div class="sub">Simpan sesi GMGN dalam <b>1 klik</b> dari browser ini — tanpa copy-paste.</div>
+
+<div class="card" id="c-main">
+  <div class="steps">
+    1. Pastikan kamu sudah <b>login/buka gmgn.ai</b> di tab browser ini.<br>
+    2. Tekan tombol di bawah. Halaman akan mencari token sesi GMGN (JWT) di
+       <code>localStorage</code> lalu mengirimnya ke scanner lokal.<br>
+    3. Selesai — token valid ±30 menit. Ulangi kapan pun kiriman Telegram datang.
+  </div>
+  <div style="margin-top:16px"><button id="btn">⚡ Deteksi &amp; Simpan Otomatis</button></div>
+  <div class="st" id="msg"></div>
+  <div style="margin-top:14px;font-size:12px;color:var(--mut)">
+    Tidak ketemu otomatis? Buka gmgn.ai → F12 → Network → refresh → klik request
+    <code>/api/v1/rank/...</code> → salin header <code>Authorization</code> &amp; <code>Cookie</code>
+    → tempel di sini:
+  </div>
+  <textarea id="manual" placeholder='Authorization: Bearer eyJ...  (atau tempel "Copy as cURL")'></textarea>
+  <div style="margin-top:8px"><button id="btn2" style="background:#334155">Simpan dari tempelan</button></div>
+  <div class="st" id="msg2"></div>
+</div>
+
+<div class="card auto" id="c-done">
+  <div class="big">✅</div>
+  <div class="st ok" style="text-align:center;font-size:15px" id="done-msg">Sesi tersimpan!</div>
+  <div class="st" style="text-align:center;color:var(--mut)" id="done-exp"></div>
+  <div style="margin-top:14px"><button id="btn3" style="background:#334155">Tutup tab ini</button></div>
+</div>
+<div class="foot">Server ini hanya berjalan di 127.0.0.1 (komputer kamu sendiri) dan hanya
+mengirim data ke scanner lokal. Token tidak dikirim ke internet selain ke gmgn.ai saat scan.</div>
+</div>
+<script>
+function findJwt(){
+  const stores=[localStorage,sessionStorage];
+  for(const s of stores){
+    for(const k of Object.keys(s)){
+      const v=s.getItem(k)||'';
+      const m=v.match(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/);
+      if(m) return m[0];
+      if(v.startsWith('{')||v.startsWith('[')){
+        try{const m2=JSON.stringify(JSON.parse(v)).match(/eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/);if(m2)return m2[0];}catch(e){}
+      }
+    }
+  }
+  return null;
+}
+async function save(auth,cookie){
+  const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({authorization:auth,cookie:cookie,user_agent:navigator.userAgent})});
+  return r.json();
+}
+function done(j){
+  document.getElementById('c-main').style.display='none';
+  const d=document.getElementById('c-done'); d.style.display='block';
+  document.getElementById('done-msg').textContent='Sesi tersimpan! Token berlaku ± '+j.exp_min+' menit.';
+  document.getElementById('done-exp').textContent='Berikutnya: buka tab ini lagi kalau scanner bilang sesi kedaluwarsa.';
+}
+document.getElementById('btn').onclick=async()=>{
+  const msg=document.getElementById('msg');
+  const tok=findJwt();
+  if(!tok){msg.innerHTML='<span class="warn">Token tidak ditemukan di localStorage.</span> Pastikan tab gmgn.ai sudah dibuka &amp; login di browser ini, lalu muat ulang halaman ini. Atau pakai tempel manual di bawah.';return;}
+  msg.textContent='Menyimpan…';
+  try{const j=await save('Bearer '+tok,document.cookie);if(j.ok)done(j);else msg.innerHTML='<span class="bad">Gagal: '+(j.error||'?')+'</span>';}
+  catch(e){msg.innerHTML='<span class="bad">Gagal menghubungi server lokal. Pastikan scanner berjalan.</span>';}
+};
+document.getElementById('btn2').onclick=async()=>{
+  const raw=document.getElementById('manual').value.trim();
+  const msg=document.getElementById('msg2');
+  if(!raw){msg.textContent='Tempel dulu header-nya.';return;}
+  msg.textContent='Menyimpan…';
+  try{const j=await fetch('/save-raw',{method:'POST',headers:{'Content-Type':'text/plain'},body:raw}).then(r=>r.json());
+    if(j.ok)done(j);else msg.innerHTML='<span class="bad">Gagal: '+(j.error||'?')+'</span>';}
+  catch(e){msg.innerHTML='<span class="bad">Gagal menghubungi server lokal.</span>';}
+};
+document.getElementById('btn3').onclick=()=>window.close();
+// status awal
+fetch('/status').then(r=>r.json()).then(s=>{
+  if(s.has_session){document.getElementById('msg').innerHTML=
+    '<span class="ok">Sesi tersimpan '+(s.age_min==null?'-':Math.round(s.age_min)+' menit lalu')+
+    (s.exp_valid?' · token masih valid':' · <span class="warn">token sudah kedaluwarsa, refresh lagi</span>')+'</span>';}
+});
+</script></body></html>
