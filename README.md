@@ -24,6 +24,8 @@ Filter bisa dilonggarkan/diperketat lewat CLI atau `.env` (lihat bawah).
 
 ---
 
+> 📖 **Baru pertama kali? Ikuti panduan langkah-demi-langkah di [SETUP.md](SETUP.md)** (clone → Telegram → .env → sesi GMGN → systemd/VPS → troubleshooting).
+
 ## Cara pakai
 
 ```bash
