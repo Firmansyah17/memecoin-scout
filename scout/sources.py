@@ -114,6 +114,19 @@ def gt_harvest(add) -> dict:
             if mint.startswith("solana_"):
                 add(mint.split("_", 1)[1], source="gt:new_pools", name=p["attributes"].get("name"))
                 stat["new"] += 1
+    # pool per-DEX (pumpswap/raydium/meteora = kandidat sudah bonding bermutu)
+    for dex in ("pumpswap", "raydium", "meteora"):
+        for page in (1, 2):
+            r = GT_CLIENT.get(f"{GT}/networks/solana/dexes/{dex}/pools",
+                              params={"page": page, "sort": "h24_volume_usd_desc"}, headers=GJ)
+            if not _ok(r):
+                continue
+            for p in r.json().get("data") or []:
+                mint = p.get("relationships", {}).get("base_token", {}).get("data", {}).get("id", "")
+                if mint.startswith("solana_"):
+                    add(mint.split("_", 1)[1], source=f"gt:{dex}", name=p["attributes"].get("name"))
+                    stat.setdefault("dex_pools", 0)
+                    stat["dex_pools"] += 1
     return stat
 
 

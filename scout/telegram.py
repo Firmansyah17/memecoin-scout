@@ -54,3 +54,22 @@ def send_findings(cfg, cands: list[dict]) -> list[dict]:
             res = send(cfg, format_alert(c))
             results.append({"mint": c["mint"], "symbol": c.get("symbol"), "tg": res})
     return results
+
+
+def send_refresh_ping(cfg, url: str, age_min=None) -> dict:
+    """Pengingat: tombol 1-klik untuk menyegarkan sesi GMGN dari browser."""
+    if not enabled(cfg):
+        return {"ok": False, "reason": "telegram belum diatur"}
+    umur = f"terakhir disimpan {int(age_min)} menit lalu" if age_min is not None else "belum ada sesi"
+    text = ("🔑 <b>Sesi GMGN perlu disegarkan</b>\n"
+            f"Sesi {umur}. Ketuk tombol di bawah (dari HP/komputer yang sama dengan scanner), "
+            "lalu tekan <b>Deteksi & Simpan</b> — ±10 detik, tanpa copy-paste.\n"
+            "<i>Setelah tersimpan, scan berikutnya otomatis pakai mode GMGN.</i>")
+    kb = {"inline_keyboard": [[{"text": "⚡ Refresh Sesi Sekarang", "url": url}]]}
+    r = MISC_CLIENT.post(API.format(token=cfg.tg_token, method="sendMessage"),
+                         json={"chat_id": cfg.tg_chat, "text": text, "parse_mode": "HTML",
+                               "disable_web_page_preview": True, "reply_markup": kb}, timeout=15)
+    try:
+        return r.json()
+    except Exception:  # noqa: BLE001
+        return {"ok": False, "status": getattr(r, "status_code", 0)}

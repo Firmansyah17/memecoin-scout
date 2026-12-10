@@ -59,6 +59,9 @@ class Config:
     gmgn_ua: str = os.environ.get("GMGN_UA", "")
     gmgn_session_file: str = os.environ.get("GMGN_SESSION_FILE", "gmgn_session.json")
     require_unbonded: bool = bool(_envi("SCOUT_REQUIRE_UNBONDED", 0))
+    refresh_ping_min: int = _envi("SCOUT_REFRESH_PING_MIN", 20)   # kirim pengingat refresh sesi tiap N menit
+    no_ping: bool = bool(_envi("SCOUT_NO_PING", 0))
+    session_port: int = _envi("SCOUT_SESSION_PORT", 8787)
     max_honeypot: bool = True                             # selalu buang is_honeypot=1
 
     rpc_urls: list = field(default_factory=lambda: [

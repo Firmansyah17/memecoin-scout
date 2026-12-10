@@ -158,6 +158,31 @@ memecoin-scout/
 - Cek tambahan sebelum beli: holder distribution & top holders, dev wallet sells,
   apakah LP di-burn/locked (lihat di GMGN/BubbleMaps/Solscan via link di laporan).
 
+## Tanpa gonta-ganti token: supervisor 1-klik 🔑
+
+Capek copy-paste `Authorization`/`Cookie` itu memang desain Cloudflare GMGN
+(cookie `__cf_bm` cuma hidup ~30 menit). Solusinya:
+
+```bash
+python -m scout --supervise --interval 30
+```
+
+Ini menjalankan:
+1. **Daemon scan** tiap 30 menit (mode GMGN kalau sesi valid, fallback publik kalau tidak)
+2. **Session Keeper** di `http://localhost:8787` — buka di browser yang sama dengan
+   tempat kamu login gmgn.ai, tekan satu tombol: token dibaca otomatis dari
+   `localStorage` dan disimpan. **Tanpa copy-paste** (ada opsi tempel manual /
+   "Copy as cURL" kalau localStorage tidak terbaca).
+3. **Ping Telegram** berisi tombol **⚡ Refresh Sesi Sekarang** setiap sesi
+   kedaluwarsa (default tiap 20 menit, `SCOUT_REFRESH_PING_MIN`).
+
+Jadi rutinitasmu cuma: dapat ping di Telegram → ketuk → satu klik → selesai (~10 detik).
+Kalau malas, biarkan saja: scanner tetap jalan pakai mode publik.
+
+Batasan jujur: Cloudflare tetap memblokir akses "murni bot" dari IP server
+(sudah diuji dengan TLS fingerprint browser — API tetap 403). Karena itu sesi
+tetap perlu berasal dari browser kamu; yang bisa diotomasi adalah semaksimal mungkin.
+
 ## Jalan otomatis di GitHub Actions (tanpa VPS) ⚡
 
 Workflow sudah tersedia: `.github/workflows/scan.yml` — **scan tiap 2 jam**, report

@@ -8,6 +8,7 @@ import sys
 import time
 
 from . import gmgn, sources, telegram
+from .session_server import SessionServer
 from .analyzer import analyze
 from .config import Config, load_dotenv
 from .report import build_json, build_report
@@ -32,6 +33,9 @@ def parse_args(argv):
     p.add_argument("--no-tg", action="store_true", help="jangan kirim Telegram walau env terisi")
     p.add_argument("--gmgn-check", action="store_true", help="cek koneksi sesi GMGN lalu keluar")
     p.add_argument("--serve", action="store_true", help="jalankan daemon: scan tiap N menit")
+    p.add_argument("--supervise", action="store_true",
+                   help="daemon + server sesi GMGN 1-klik (localhost) + ping refresh via Telegram")
+    p.add_argument("--session-port", type=int, help="port server sesi (default 8787)")
     p.add_argument("--interval", type=int, default=120, help="interval daemon (menit), default 120")
     return p.parse_args(argv)
 
@@ -228,6 +232,9 @@ def main(argv=None):
         cfg.require_unbonded = True
     cfg.clamp()
 
+    if args.session_port:
+        cfg.session_port = args.session_port
+
     if args.gmgn_check:
         info = gmgn.probe(cfg)
         print(json.dumps(info, indent=2, ensure_ascii=False))
@@ -246,6 +253,32 @@ def main(argv=None):
                 if n is not None:
                     return n
         return run_public(cfg, args)
+
+    if args.supervise:
+        srv = SessionServer(cfg.gmgn_session_file, cfg.session_port).start()
+        print(f"[scout] supervisor aktif — sesi 1-klik di {srv.url()}", flush=True)
+        print(f"[scout] scan tiap {args.interval} menit · ping refresh tiap {cfg.refresh_ping_min} menit "
+              f"(matikan: SCOUT_NO_PING=1)", flush=True)
+        if telegram.enabled(cfg) and not cfg.no_ping:
+            st = srv.status()
+            telegram.send_refresh_ping(cfg, srv.url(), st.get("age_min") if st.get("has_session") else None)
+            print("[scout] ping refresh pertama dikirim ke Telegram", flush=True)
+        last_ping = time.time()
+        while True:
+            try:
+                one_pass()
+            except Exception as e:  # noqa: BLE001
+                print("[scout] error run:", e, file=sys.stderr)
+            # pengingat berkala kalau sesi mati/basi dan Telegram tersedia
+            if telegram.enabled(cfg) and not cfg.no_ping:
+                st = srv.status()
+                need = (not st.get("has_session")) or (not st.get("exp_valid"))
+                if need and time.time() - last_ping >= cfg.refresh_ping_min * 60:
+                    telegram.send_refresh_ping(cfg, srv.url(), st.get("age_min"))
+                    last_ping = time.time()
+                    print("[scout] sesi GMGN basi — ping refresh dikirim", flush=True)
+            time.sleep(args.interval * 60)
+        return 0
 
     if args.serve:
         print(f"[scout] daemon — scan tiap {args.interval} menit")
