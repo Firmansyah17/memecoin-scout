@@ -1,0 +1,65 @@
+# Scan runner memecoin tiap 2 jam + kirim temuan ke Telegram.
+#
+# Setup sekali:
+#   Repo -> Settings -> Secrets and variables -> Actions -> New repository secret:
+#     TG_BOT_TOKEN  = token bot Telegram (dari @BotFather)
+#     TG_CHAT_ID    = chat id penerima
+#     GMGN_AUTH     = "Bearer eyJ..."  (opsional; kedaluwarsa ~30 menit)
+#     GMGN_COOKIE   = "__cf_bm=..."    (opsional; pasangan GMGN_AUTH)
+#     GMGN_UA       = User-Agent browser saat ambil sesi GMGN (opsional)
+#
+# Catatan: token GMGN cuma berlaku ~30 menit, jadi run terjadwal akan otomatis
+# fallback ke mode publik (GeckoTerminal + DexScreener) bila token basi.
+# Untuk run mode GMGN: perbarui secret GMGN_AUTH lalu jalankan manual
+# (Actions -> memecoin-scout -> Run workflow).
+
+name: memecoin-scout
+
+on:
+  schedule:
+    - cron: "0 */2 * * *" # tiap 2 jam (UTC)
+  workflow_dispatch: {} # tombol "Run workflow" manual
+
+permissions:
+  contents: read
+
+concurrency:
+  group: memecoin-scout
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run scanner
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          GMGN_AUTH: ${{ secrets.GMGN_AUTH }}
+          GMGN_COOKIE: ${{ secrets.GMGN_COOKIE }}
+          GMGN_UA: ${{ secrets.GMGN_UA }}
+        run: |
+          python -m scout --out reports --min-age-h 2 --top 15
+        # Kriteria bisa diubah di sini, mis.:
+        #   python -m scout --out reports --min-age-h 2 --top 15 \
+        #     --max-mcap 10000 --dd-min 70 --dd-max 90 --require-unbonded
+
+      - name: Upload report (artifact, 30 hari)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-${{ github.run_number }}
+          path: reports/
+          retention-days: 30
+          if-no-files-found: warn

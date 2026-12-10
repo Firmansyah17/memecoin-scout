@@ -53,6 +53,9 @@ def run_gmgn(cfg: Config, args, sess: dict) -> int:
             if addr and addr not in rows:
                 rows[addr] = r
     print(f"[scout] board GMGN: {len(rows)} mint unik (per interval: {iv_stat})", flush=True)
+    if not rows:
+        print("[scout] board GMGN kosong — sesi ditolak/kedaluwarsa, fallback ke mode publik", flush=True)
+        return None
 
     stats = {"gmgn": {"ok": True, "via": "sesi browser (Authorization+cookie)", "rows": len(rows),
                       "intervals": iv_stat, "jwt_left_min": exp.get("left_min")},
@@ -233,7 +236,15 @@ def main(argv=None):
     def one_pass():
         sess = gmgn.load_session(cfg)
         if sess:
-            return run_gmgn(cfg, args, sess)
+            exp = gmgn.jwt_expiry(sess["authorization"])
+            if not exp.get("valid"):
+                print(f"[scout] token GMGN sudah kedaluwarsa ({exp.get('left_min')} menit) "
+                      f"— fallback ke mode publik. Ambil Authorization baru untuk mode GMGN.",
+                      flush=True)
+            else:
+                n = run_gmgn(cfg, args, sess)
+                if n is not None:
+                    return n
         return run_public(cfg, args)
 
     if args.serve:

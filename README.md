@@ -158,6 +158,28 @@ memecoin-scout/
 - Cek tambahan sebelum beli: holder distribution & top holders, dev wallet sells,
   apakah LP di-burn/locked (lihat di GMGN/BubbleMaps/Solscan via link di laporan).
 
+## Jalan otomatis di GitHub Actions (tanpa VPS) ⚡
+
+Workflow sudah tersedia: `.github/workflows/scan.yml` — **scan tiap 2 jam**, report
+di-upload sebagai artifact (30 hari), dan temuan dikirim ke Telegram.
+
+Setup sekali (repo → **Settings → Secrets and variables → Actions → New repository secret**):
+
+| Secret | Isi |
+|---|---|
+| `TG_BOT_TOKEN` | token bot dari @BotFather |
+| `TG_CHAT_ID` | id chat penerima |
+| `GMGN_AUTH` | `Bearer eyJ...` (opsional) |
+| `GMGN_COOKIE` | `__cf_bm=...` (opsional) |
+| `GMGN_UA` | User-Agent browser (opsional) |
+
+Jalankan sekarang: tab **Actions → memecoin-scout → Run workflow**.
+
+> ℹ️ Token GMGN hanya ~30 menit, jadi run terjadwal biasanya akan **fallback
+> otomatis ke mode publik** (GeckoTerminal + DexScreener). Kalau mau mode GMGN,
+> perbarui secret `GMGN_AUTH` lalu jalankan manual — jadwal 2 jam tetap jalan
+> sebagai safety net.
+
 ## Cron alternatif (VPS)
 
 ```bash
